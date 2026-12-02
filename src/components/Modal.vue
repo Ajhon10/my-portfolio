@@ -8,6 +8,7 @@ const props = withDefaults(
 		title?: string
 		size?: 'sm' | 'md' | 'lg' | 'xl'
 		busy?: boolean
+		bodyLabel?: string
 	}>(),
 	{ size: 'md' },
 )
@@ -102,7 +103,7 @@ onBeforeUnmount(() => {
 						<h3 :id="titleId" class="font-display font-semibold text-lg">{{ title }}</h3>
 						<button
 							type="button"
-							class="grid size-10 shrink-0 place-items-center rounded-lg text-brand-gray-400 hover:text-white"
+							class="grid size-10 shrink-0 place-items-center rounded-lg text-[var(--folio-muted)] hover:bg-[var(--folio-surface)] hover:text-[var(--folio-ink)]"
 							aria-label="Close"
 							:disabled="busy"
 							@click="close"
@@ -113,7 +114,13 @@ onBeforeUnmount(() => {
 							</svg>
 						</button>
 					</div>
-					<div class="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 sm:p-5">
+					<div
+						class="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 sm:p-5"
+						:class="{ 'focusable-modal-body': bodyLabel }"
+						:role="bodyLabel ? 'region' : undefined"
+						:aria-label="bodyLabel"
+						:tabindex="bodyLabel ? 0 : undefined"
+					>
 						<slot />
 					</div>
 				</div>
@@ -125,6 +132,13 @@ onBeforeUnmount(() => {
 <style scoped>
 .shared-modal {
 	height: min(var(--modal-height), calc(100dvh - 2rem));
+}
+.focusable-modal-body {
+	scrollbar-gutter: stable;
+}
+.focusable-modal-body:focus-visible {
+	outline: 2px solid var(--folio-accent);
+	outline-offset: -3px;
 }
 :global(body:has([data-shared-modal])) {
 	overflow: hidden;

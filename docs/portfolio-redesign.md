@@ -1,5 +1,22 @@
 Current platform: integrated Vue + Workers + D1. Original design notes below describe earlier implementation history; see cloudflare-unified-architecture.md for the approved migration.
 
+## Photography gallery and project image viewer — December 1, 2026
+
+The home page keeps the first four published photos in CMS display order. A
+**View more photos** link appears when additional photos are available and
+opens `/photography`. The dedicated page loads the published collection in
+batches and offers category filters and individual photo viewing. The home
+section remains available at `/#photography`.
+
+Project thumbnails use equal-width, top-aligned previews. Enlarged images fill
+the shared modal body at their original aspect ratio. Tall screenshots scroll
+inside the modal, with its title and close button always in view.
+
+Local Chrome checks at 1440 px and 390 px verified equal image widths and a
+stationary modal header while the image body scrolled. A 101-photo fixture
+verified the home preview limit, gallery pagination and filtering, and draft
+exclusion. The tests used isolated D1 data.
+
 ## Connection status and floating navigation — November 25, 2026
 
 A global status bar sits above the page header. It remains visible while the
@@ -176,7 +193,7 @@ Both application production builds passed. Backend Jest: 2 suites, 13 tests pass
 
 ## Single-page and assistant update
 
-The public route is now `/`, with `#hero`, `#projects`, `#about`, `#tech`, `#experience`, `#certifications`, `#photography`, and `#contact` sections. Project cards expand details on the page using `/?project=<slug>#projects`. Legacy `/projects`, `/projects/:slug`, and `/photography` URLs redirect to the matching section. Admin and client authentication routes remain separate.
+This update moved the public sections to `/` with `#hero`, `#projects`, `#about`, `#tech`, `#experience`, `#certifications`, `#photography`, and `#contact` anchors. Project cards expand details on the page using `/?project=<slug>#projects`. Legacy `/projects` and `/projects/:slug` URLs redirect to the matching section. Admin and client authentication routes remain separate.
 
 Dynamic Settings → Branding → Website Favicon accepts ICO (including the image/vnd.microsoft.icon MIME type), PNG, SVG, and WebP up to 8 MB. The icon URL is versioned with the saved timestamp. Saves refresh the active tab, notify other tabs through a storage event, and reload when a tab regains focus.
 

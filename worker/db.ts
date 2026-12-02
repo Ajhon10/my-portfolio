@@ -165,7 +165,7 @@ export async function list(
 	db: D1Database,
 	name: string,
 	filters: Row = {},
-	options: { take?: number; order?: [string, 'ASC' | 'DESC'][] } = {},
+	options: { take?: number; offset?: number; order?: [string, 'ASC' | 'DESC'][] } = {},
 ) {
 	const model = models[name]
 	const clauses: string[] = []
@@ -193,9 +193,9 @@ export async function list(
 	const take = Math.max(1, Math.min(options.take ?? 100, 200))
 	const result = await db
 		.prepare(
-			`SELECT * FROM ${quote(model.table)}${clauses.length ? ' WHERE ' + clauses.join(' AND ') : ''} ORDER BY ${ordering},id ASC LIMIT ?`,
+			`SELECT * FROM ${quote(model.table)}${clauses.length ? ' WHERE ' + clauses.join(' AND ') : ''} ORDER BY ${ordering},id ASC LIMIT ? OFFSET ?`,
 		)
-		.bind(...values, take)
+		.bind(...values, take, options.offset ?? 0)
 		.all<Row>()
 	return result.results.map((row) => decode(name, row)!)
 }

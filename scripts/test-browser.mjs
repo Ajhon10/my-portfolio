@@ -220,17 +220,43 @@ try {
 	await page.waitForFunction(() =>
 		[...document.querySelectorAll('#photography .photo-item img')].every((img) => img.complete && img.naturalWidth > 0),
 	)
-	await photography.screenshot({ path: artifact + '/photography-desktop.png' })
+	const viewMorePhotos = photography.getByRole('link', { name: 'View more photos' })
+	assert.equal(await viewMorePhotos.count(), 0)
+	await executeSql(`
+		WITH RECURSIVE gallery_fixture(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM gallery_fixture WHERE n < 98)
+		INSERT INTO photograph (id, title, alt_text, category, image_url, published, sort_order)
+		SELECT 'browser-photo-' || n, 'Gallery fixture ' || n, 'Fixture photo',
+			CASE WHEN n = 97 THEN 'Gallery test' ELSE 'City' END,
+			(SELECT image_url FROM photograph WHERE title = 'Capitol Park lights'), n < 98, 10 + n
+		FROM gallery_fixture;`)
+	await page.reload({ waitUntil: 'networkidle' })
+	await viewMorePhotos.waitFor()
+	assert.equal(await photography.locator('.photo-item').count(), 4)
+	await photography.screenshot({ path: artifact + '/photography-preview-desktop.png' })
+	await viewMorePhotos.click()
+	await page.waitForURL('**/photography')
+	await page.getByRole('heading', { level: 1, name: 'Photography' }).waitFor()
+	await photography.getByText('Gallery fixture 97', { exact: true }).waitFor()
+	assert.equal(await photography.locator('.photo-item').count(), 101)
+	assert.equal(await photography.getByText('Gallery fixture 98', { exact: true }).count(), 0)
+	await photography.getByRole('button', { name: 'Gallery test', exact: true }).click()
+	assert.equal(await photography.locator('.photo-item').count(), 1)
+	await photography.getByRole('button', { name: 'All', exact: true }).click()
 	await photography.locator('.photo-item').first().click()
-	assert.ok(await photography.locator('dialog[open]').isVisible())
-	assert.equal(await photography.locator('dialog').getByText('Sorsogon Capitol Park', { exact: true }).count(), 1)
+	const photographDialog = photography.getByRole('dialog', { name: 'Capitol Park lights' })
+	await photographDialog.waitFor()
+	assert.equal(await photographDialog.getByText('Sorsogon Capitol Park', { exact: true }).count(), 1)
 	await page.keyboard.press('Escape')
-	assert.equal(await photography.locator('dialog').evaluate((dialog) => dialog.open), false)
+	await photographDialog.waitFor({ state: 'hidden' })
 	await photography.getByRole('button', { name: 'Night', exact: true }).click()
 	assert.equal(await photography.locator('.photo-item').count(), 1)
 	await photography.getByRole('button', { name: 'All', exact: true }).click()
+	await page.evaluate(() => scrollTo(0, 0))
+	await page.screenshot({ path: artifact + '/photography-desktop.png' })
 	await page.setViewportSize({ width: 390, height: 844 })
-	await photography.screenshot({ path: artifact + '/photography-mobile.png' })
+	await page.reload({ waitUntil: 'networkidle' })
+	await photography.getByRole('button', { name: 'Gallery test', exact: true }).waitFor()
+	await page.screenshot({ path: artifact + '/photography-mobile.png' })
 	assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
 	await page.getByRole('button', { name: 'Toggle dark mode' }).focus()
 	await page.keyboard.press('Enter')
@@ -239,6 +265,7 @@ try {
 	assert.equal(await page.locator('html').getAttribute('data-theme'), 'primary')
 	await page.screenshot({ path: artifact + '/theme-mobile-header.png' })
 	await page.setViewportSize({ width: 1440, height: 1000 })
+	await page.goto('http://127.0.0.1:5179/', { waitUntil: 'networkidle' })
 	await page.getByRole('button', { name: 'Open chat', exact: true }).click()
 	await page.getByRole('textbox', { name: 'Your question' }).fill('Hello')
 	const chatResponse = page.waitForResponse((r) => r.url().endsWith('/api/chatbot/chat'))
@@ -355,15 +382,26 @@ try {
 	await projectRow.getByRole('button', { name: 'Edit', exact: true }).click()
 	await page.getByRole('button', { name: 'Gallery', exact: true }).click()
 	const galleryInput = page.getByLabel('Add project images or videos', { exact: true })
-	const galleryImage = {
-		name: 'gallery.png',
-		mimeType: 'image/png',
-		buffer: Buffer.from(
-			'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9ZC1sAAAAASUVORK5CYII=',
-			'base64',
-		),
-	}
-	await galleryInput.setInputFiles([galleryImage, { ...galleryImage, name: 'gallery-two.png' }])
+	const galleryImages = await page.evaluate(() =>
+		[
+			{ width: 640, height: 320, name: 'gallery-wide.png' },
+			{ width: 320, height: 1200, name: 'gallery-tall.png' },
+		].map(({ width, height, name }) => {
+			const canvas = document.createElement('canvas')
+			canvas.width = width
+			canvas.height = height
+			const ctx = canvas.getContext('2d')
+			const gradient = ctx.createLinearGradient(0, 0, 0, height)
+			gradient.addColorStop(0, '#234567')
+			gradient.addColorStop(1, '#1659c7')
+			ctx.fillStyle = gradient
+			ctx.fillRect(0, 0, width, height)
+			return { name, base64: canvas.toDataURL().split(',')[1] }
+		}),
+	)
+	await galleryInput.setInputFiles(
+		galleryImages.map(({ name, base64 }) => ({ name, mimeType: 'image/png', buffer: Buffer.from(base64, 'base64') })),
+	)
 	await page.getByText('2 gallery items uploaded', { exact: true }).waitFor()
 	assert.equal(
 		await page.getByRole('button', { name: 'Use as cover', exact: true }).count(),
@@ -436,13 +474,53 @@ try {
 			return node && !node.seeking && Math.abs(node.currentTime - 40) < 1 && node.readyState >= 2
 		})
 	}
-	await page
-		.getByRole('button', { name: /Enlarge .* image/ })
-		.first()
-		.click()
-	assert.ok(await page.getByRole('dialog', { name: 'Project image', exact: true }).isVisible())
-	await page.keyboard.press('Escape')
 	await page.screenshot({ path: artifact + '/project-media-gallery.png', fullPage: false })
+	const gallery = page.locator('[aria-label="Project gallery"]')
+	const [wideImage, tallImage] = galleryProject.images.slice(-2)
+	const widePreview = gallery.getByRole('button', { name: /Enlarge .* image/ }).filter({
+		has: page.locator(`img[src="${wideImage.url}"]`),
+	})
+	const tallPreview = gallery.getByRole('button', { name: /Enlarge .* image/ }).filter({
+		has: page.locator(`img[src="${tallImage.url}"]`),
+	})
+	const imageDialog = page.getByRole('dialog', { name: 'Project image', exact: true })
+	const imageBody = imageDialog.getByRole('region', { name: 'Image preview' })
+	const imageHeader = imageDialog.getByRole('heading', { name: 'Project image', exact: true })
+	for (const width of [1440, 390]) {
+		await page.setViewportSize({ width, height: width === 1440 ? 1000 : 844 })
+		const thumbnailSizes = await gallery.locator('button img').evaluateAll((images) =>
+			images.map((img) => [img.getBoundingClientRect().width, img.getBoundingClientRect().height]),
+		)
+		assert.ok(thumbnailSizes.length >= 2)
+		assert.equal(new Set(thumbnailSizes.map(String)).size, 1)
+		await widePreview.click()
+		const wide = await imageBody.getByRole('img').evaluate(async (img) => {
+			await img.decode()
+			return img.getBoundingClientRect().width
+		})
+		await imageDialog.getByRole('button', { name: 'Close', exact: true }).click()
+		await imageDialog.waitFor({ state: 'hidden' })
+		await tallPreview.click()
+		const tall = await imageBody.getByRole('img').evaluate(async (img) => {
+			await img.decode()
+			return img.getBoundingClientRect().width
+		})
+		assert.equal(tall, wide)
+		assert.ok(await imageBody.evaluate((body) => body.scrollHeight > body.clientHeight && body.scrollTop === 0))
+		const headerTop = (await imageHeader.boundingBox()).y
+		await page.keyboard.press('Tab')
+		await page.keyboard.press('Tab')
+		assert.ok(await imageBody.evaluate((body) => body === document.activeElement))
+		await page.keyboard.press('PageDown')
+		await page.waitForFunction(() => document.querySelector('[aria-label="Image preview"]').scrollTop > 0)
+		assert.equal((await imageHeader.boundingBox()).y, headerTop)
+		assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+		await page.screenshot({ path: artifact + `/project-image-${width}.png`, animations: 'disabled' })
+		await page.keyboard.press('Escape')
+		await imageDialog.waitFor({ state: 'hidden' })
+		assert.ok(await tallPreview.evaluate((button) => button === document.activeElement))
+	}
+	await page.setViewportSize({ width: 1440, height: 1000 })
 	await page.goto('http://127.0.0.1:5179/admin/dashboard', { waitUntil: 'networkidle' })
 	// Exercise the sidebar transitions and image forms reported by the operator.
 	const fixtureImage = {
@@ -1288,7 +1366,8 @@ try {
 					'live viewer wording for one, two and five sessions; game toggle beside viewers',
 					'same-origin seeded particle portrait, hover response, reduced motion, SVG icons and responsive navigation',
 					'shop categories/subcategories, scoped Kids groups, admin assignment/rename, free resume guest download, parent reset, draft privacy, media, filters and inquiry',
-					'multi-image project upload, cover selection, video playback and image lightbox',
+					'project media uploads, cover selection, video playback, equal-width images and fixed modal header',
+					'four-photo home preview, gallery navigation, 101 published photos, category filters and draft exclusion',
 					'Gears/Photography sidebar navigation, image uploads and saved records',
 					'reply saved with visible unconfigured-email status',
 					'CMS create and reload',

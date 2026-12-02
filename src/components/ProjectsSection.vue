@@ -107,7 +107,7 @@ onMounted(load)
 			</div>
 
 			<div v-if="selected" ref="details" tabindex="-1" class="mt-10 scroll-mt-8" aria-label="Project details">
-				<ProjectDetails :project="selected" />
+				<ProjectDetails :key="selected.id" :project="selected" />
 			</div>
 			<p v-else-if="!loading && route.query.project" role="status" class="mt-8 text-brand-gray-400">
 				That project is unavailable. Choose another project above.
