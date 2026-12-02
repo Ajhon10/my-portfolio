@@ -128,7 +128,9 @@ onContentUndo(['Photograph'], load)
 				<p class="text-brand-gray-400 mt-2">
 					Upload your photographs, add their stories, and choose when to publish. Lower order numbers appear first.
 				</p>
-				<router-link to="/#photography" class="text-brand-blueLight text-sm">View public gallery &#8599;</router-link>
+				<router-link :to="{ name: 'photography' }" class="text-brand-blueLight text-sm"
+					>View public gallery &#8599;</router-link
+				>
 			</div>
 			<button type="button" class="btn btn-primary" :disabled="busy || loading || failed" @click="add">
 				Add photograph

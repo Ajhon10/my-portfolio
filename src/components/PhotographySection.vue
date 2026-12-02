@@ -1,63 +1,106 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, ref } from 'vue'
 import { usePhotographyProvider, type Photograph } from '@/composables/provider/photography.provider'
 import { useSiteBranding } from '@/composables/useSiteBranding'
+
+const props = defineProps<{ preview?: boolean }>()
+const previewLimit = 4
+const galleryPageSize = 100
+const provider = usePhotographyProvider()
 const { resolveAssetUrl } = useSiteBranding()
-const photos = ref<Photograph[]>([]),
-	loading = ref(true),
-	failed = ref(false),
-	category = ref('All')
-const selected = ref<Photograph | null>(null),
-	dialog = ref<HTMLDialogElement>()
-const categories = computed(() => ['All', ...new Set(photos.value.map((p) => p.category))])
-const filtered = computed(() => photos.value.filter((p) => category.value === 'All' || p.category === category.value))
+const photos = ref<Photograph[]>([])
+const loading = ref(true)
+const failed = ref(false)
+const category = ref<string | null>(null)
+const selected = ref<Photograph | null>(null)
+const dialog = ref<HTMLDialogElement>()
+const categories = computed(() => [...new Set(photos.value.map((photo) => photo.category))])
+const visiblePhotos = computed(() =>
+	props.preview
+		? photos.value.slice(0, previewLimit)
+		: photos.value.filter((photo) => category.value === null || photo.category === category.value),
+)
+
 async function load() {
 	loading.value = true
-	const res = await usePhotographyProvider().list()
-	failed.value = !res.success
-	photos.value = res.data || []
+	failed.value = false
+	const pageSize = props.preview ? previewLimit + 1 : galleryPageSize
+	const collection: Photograph[] = []
+
+	while (true) {
+		const response = await provider.listPublished(pageSize, collection.length)
+		if (!response.success || !response.data) {
+			failed.value = true
+			break
+		}
+		collection.push(...response.data)
+		if (props.preview || response.data.length < pageSize) break
+	}
+
+	photos.value = collection
 	loading.value = false
 }
-function open(photo: Photograph) {
+
+async function open(photo: Photograph) {
 	selected.value = photo
+	await nextTick()
 	dialog.value?.showModal()
 }
 onMounted(load)
 </script>
 <template>
-	<section id="photography" class="section photography-page">
+	<section id="photography" class="section" aria-labelledby="photography-title">
 		<div class="max-w-6xl mx-auto">
-			<div class="eyebrow">A DIFFERENT WAY OF SEEING</div>
-			<h2 class="heading-2">Life, through <span class="text-gradient-blue">my lens.</span></h2>
+			<template v-if="preview">
+				<p class="eyebrow">A DIFFERENT WAY OF SEEING</p>
+				<h2 id="photography-title" class="heading-2">Life, through <span class="text-gradient-blue">my lens.</span></h2>
+			</template>
+			<h1 v-else id="photography-title" class="heading-2">Photography</h1>
 			<p class="photo-intro">
 				A collection of moments, places, and the details in between. Away from the code, this is where my curiosity
 				goes.
 			</p>
-			<div v-if="categories.length > 1" class="photo-filters">
-				<button v-for="c in categories" :key="c" :aria-pressed="category === c" @click="category = c">{{ c }}</button>
+			<div v-if="!preview && categories.length > 1 && !failed" class="photo-filters">
+				<button type="button" :aria-pressed="category === null" @click="category = null">All</button>
+				<button v-for="c in categories" :key="c" type="button" :aria-pressed="category === c" @click="category = c">
+					{{ c }}
+				</button>
 			</div>
 			<p v-if="loading" role="status" class="py-20">Loading photographs...</p>
 			<div v-else-if="failed" role="alert" class="py-20">
 				The gallery could not be loaded. <button class="folio-text-link" @click="load">Try again</button>
 			</div>
-			<div v-else-if="!filtered.length" class="gallery-empty">
+			<div v-else-if="!visiblePhotos.length" class="gallery-empty">
 				<span>&#8599;</span>
 				<h2>A little space for new perspectives.</h2>
 				<p>Photographs will appear here as the collection grows.</p>
 			</div>
-			<div v-else class="photo-grid" :class="{ 'photo-pairs': filtered.length <= 4 }">
-				<button v-for="photo in filtered" :key="photo.id" class="photo-item" @click="open(photo)">
+			<div v-else class="photo-grid" :class="{ 'photo-pairs': visiblePhotos.length <= 4 }">
+				<button v-for="photo in visiblePhotos" :key="photo.id" type="button" class="photo-item" @click="open(photo)">
 					<img :src="resolveAssetUrl(photo.imageUrl)" :alt="photo.altText" loading="lazy" /><span class="photo-label"
 						><strong>{{ photo.title }}</strong
 						><span>{{ photo.location || photo.category }} &#8599;</span></span
 					>
 				</button>
 			</div>
-			<dialog ref="dialog" class="photo-dialog" @click="$event.target === dialog && dialog?.close()">
+			<router-link
+				v-if="preview && !loading && !failed && photos.length > previewLimit"
+				:to="{ name: 'photography' }"
+				class="folio-text-link photo-more"
+			>
+				View more photos <span aria-hidden="true">&#8599;</span>
+			</router-link>
+			<dialog
+				ref="dialog"
+				class="photo-dialog"
+				aria-labelledby="photograph-title"
+				@click="$event.target === dialog && dialog?.close()"
+				@close="selected = null"
+			>
 				<div v-if="selected">
 					<button class="photo-close" aria-label="Close photograph" @click="dialog?.close()">Close ×</button
 					><img :src="resolveAssetUrl(selected.imageUrl)" :alt="selected.altText" />
-					<h2>{{ selected.title }}</h2>
+					<h2 id="photograph-title">{{ selected.title }}</h2>
 					<p>{{ selected.caption }}</p>
 					<p>{{ selected.location }}</p>
 				</div>
@@ -119,6 +162,9 @@ onMounted(load)
 }
 .photo-label > span {
 	color: var(--folio-muted);
+}
+.photo-more {
+	min-height: 44px;
 }
 .gallery-empty {
 	border-top: 1px solid var(--folio-line);

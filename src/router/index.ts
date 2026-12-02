@@ -17,7 +17,7 @@ const router = createRouter({
 	routes: [
 		{ path: '/forgot-password', component: () => import('@/views/ForgotPasswordView.vue') },
 		{ path: '/reset-password', component: () => import('@/views/ResetPasswordView.vue') },
-		{ path: '/photography', redirect: { path: '/', hash: '#photography' } },
+		{ path: '/photography', name: 'photography', component: () => import('@/views/PhotographyView.vue') },
 		{
 			path: '/admin/photography',
 			name: 'admin-photography',

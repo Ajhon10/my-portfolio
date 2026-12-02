@@ -16,6 +16,6 @@ import ContactSection from '@/components/ContactSection.vue'
 	<TechStackSection />
 	<ExperienceSection />
 	<CertificationsSection />
-	<PhotographySection />
+	<PhotographySection preview />
 	<ContactSection />
 </template>

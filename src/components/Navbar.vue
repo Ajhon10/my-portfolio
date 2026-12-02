@@ -32,7 +32,8 @@ onMounted(() => loadBranding())
 			<router-link to="/" :class="{ active: route.path === '/' && (!route.hash || route.hash === '#hero') }"
 				>Home</router-link
 			><router-link to="/#projects" :class="{ active: route.hash === '#projects' }">Work</router-link
-			><router-link to="/#photography" :class="{ active: route.hash === '#photography' }">Photography</router-link
+			><router-link :to="{ name: 'photography' }" :class="{ active: route.name === 'photography' }"
+				>Photography</router-link
 			><router-link to="/shop" :class="{ active: route.path === '/shop' }">Shop</router-link
 			><router-link to="/gears" :class="{ active: route.path === '/gears' }">Gears</router-link
 			><router-link to="/#about" :class="{ active: route.hash === '#about' }">About</router-link>

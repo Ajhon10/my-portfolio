@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import Modal from '@/components/Modal.vue'
 import { useSiteBranding } from '@/composables/useSiteBranding'
 import type { Project } from '@/types'
 import { projectMediaType } from '../../shared/project-media'
 const props = defineProps<{ project: Project }>()
 const { resolveAssetUrl } = useSiteBranding()
-const dialog = ref<HTMLDialogElement>()
-const enlarged = ref('')
+const enlarged = ref<{ url: string; alt: string } | null>(null)
 const media = computed(() => [
 	...new Set(
 		[props.project.thumbnailUrl, ...(props.project.media || props.project.images || []).map((i) => i.url)].filter(
@@ -15,9 +15,11 @@ const media = computed(() => [
 	),
 ])
 const safeLink = (value?: string | null) => (value && /^https?:\/\//i.test(value) ? value : undefined)
-function enlarge(url: string) {
-	enlarged.value = url
-	dialog.value?.showModal()
+function imageLabel(index: number) {
+	return `${props.project.title} image ${index + 1}`
+}
+function enlarge(url: string, index: number) {
+	enlarged.value = { url: resolveAssetUrl(url), alt: imageLabel(index) }
 }
 </script>
 <template>
@@ -41,7 +43,7 @@ function enlarge(url: string) {
 		<p v-if="project.company" class="text-sm text-brand-gray-400 mt-3">
 			Developed while employed at {{ project.company }}
 		</p>
-		<div v-if="media.length" class="grid sm:grid-cols-2 gap-4 mt-6" aria-label="Project gallery">
+		<div v-if="media.length" class="grid items-start sm:grid-cols-2 gap-4 mt-6" aria-label="Project gallery">
 			<template v-for="(url, index) in media" :key="url">
 				<figure
 					v-if="projectMediaType(url) === 'video'"
@@ -59,13 +61,18 @@ function enlarge(url: string) {
 					</video>
 					<figcaption class="p-3 text-sm text-brand-gray-400">{{ project.title }} — video</figcaption>
 				</figure>
-				<button v-else :key="url" :aria-label="`Enlarge ${project.title} image ${index + 1}`" @click="enlarge(url)">
+				<button
+					v-else
+					type="button"
+					class="aspect-[16/10] w-full min-w-0 overflow-hidden rounded"
+					:aria-label="`Enlarge ${imageLabel(index)}`"
+					@click="enlarge(url, index)"
+				>
 					<img
 						:src="resolveAssetUrl(url)"
-						:alt="`${project.title} image ${index + 1}`"
+						:alt="imageLabel(index)"
 						loading="lazy"
-						class="w-full max-h-72 object-contain rounded"
-						:class="{ 'seed-project-preview': url.startsWith('/seed/projects/') && url.endsWith('.png') }"
+						class="h-full w-full object-cover object-top"
 					/>
 				</button>
 			</template>
@@ -98,29 +105,13 @@ function enlarge(url: string) {
 			>
 			<router-link to="/#contact" class="folio-text-link">Discuss a similar project ↗</router-link>
 		</div>
-		<dialog
-			ref="dialog"
-			class="project-image-dialog"
-			aria-label="Project image"
-			@click="$event.target === dialog && dialog?.close()"
-		>
-			<button class="image-close" aria-label="Close image" @click="dialog?.close()">
-				<svg aria-hidden="true" viewBox="0 0 24 24" fill="none">
-					<path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
-				</svg>
-			</button>
-			<img :src="resolveAssetUrl(enlarged)" :alt="project.title" />
-		</dialog>
+		<Modal :open="!!enlarged" title="Project image" size="xl" body-label="Image preview" @close="enlarged = null">
+			<img v-if="enlarged" :src="enlarged.url" :alt="enlarged.alt" class="block h-auto w-full" />
+		</Modal>
 	</article>
 </template>
 <style scoped>
-.seed-project-preview {
-	height: 16rem;
-	object-fit: cover;
-	object-position: top;
-}
-.project-close,
-.image-close {
+.project-close {
 	display: inline-flex;
 	width: 44px;
 	height: 44px;
@@ -132,38 +123,16 @@ function enlarge(url: string) {
 		color 150ms ease,
 		background-color 150ms ease;
 }
-.project-close:hover,
-.image-close:hover {
+.project-close:hover {
 	background: rgb(59 130 246 / 0.12);
 	color: var(--folio-ink);
 }
-.project-close:focus-visible,
-.image-close:focus-visible {
+.project-close:focus-visible {
 	outline: 2px solid #60a5fa;
 	outline-offset: 2px;
 }
-.project-close svg,
-.image-close svg {
+.project-close svg {
 	width: 22px;
 	height: 22px;
-}
-.project-image-dialog {
-	max-width: 95vw;
-	max-height: 95vh;
-	padding: 24px;
-	background: var(--folio-surface);
-	color: var(--folio-ink);
-	border: 1px solid var(--folio-line);
-}
-.project-image-dialog::backdrop {
-	background: var(--folio-overlay);
-}
-.project-image-dialog img {
-	max-height: 80vh;
-	max-width: 100%;
-}
-.project-image-dialog .image-close {
-	display: flex;
-	margin: 0 0 16px auto;
 }
 </style>

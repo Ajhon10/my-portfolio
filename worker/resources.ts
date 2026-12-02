@@ -193,7 +193,9 @@ for (const definition of definitions) {
 				filters[key] = z.enum(['true', 'false']).parse(c.req.query(key)) === 'true'
 		if (models[name].fields.category && c.req.query('category'))
 			filters.category = text(1, 100).parse(c.req.query('category'))
-		const rows = await list(c.env.DB, name, filters, { take: limit(c) })
+		const rawOffset = name === 'Photograph' ? c.req.query('offset') : undefined
+		const offset = rawOffset === undefined ? undefined : z.coerce.number().int().nonnegative().parse(rawOffset)
+		const rows = await list(c.env.DB, name, filters, { take: limit(c), offset })
 		return ok(c, name === 'Project' ? await enrichProjects(c.env.DB, rows) : rows)
 	})
 	if (definition.adminList)

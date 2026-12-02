@@ -29,7 +29,7 @@ onMounted(async () => {
 						I use AI agents to help plan, implement, and iterate. I stay responsible for the architecture, review the
 						code, and test how the pieces work together.
 					</p>
-					<router-link to="/#photography" class="folio-text-link"
+					<router-link :to="{ name: 'photography' }" class="folio-text-link"
 						>Away from the keyboard, behind the camera &#8599;</router-link
 					>
 				</div>
