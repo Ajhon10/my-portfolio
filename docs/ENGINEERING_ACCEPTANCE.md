@@ -1154,3 +1154,12 @@ keyboard focus restoration, and editor-option Undo. Screenshots are in
 `.test-artifacts/browser-df297ea7-e33c-4b93-bdba-c2749b2b2767/`.
 The update is local. Production rollout requires `0014_admin_option_lists.sql`
 on the target D1 database.
+
+## Homepage tech stack details
+
+Each tool on the homepage opens a right-side dialog with its name and
+description. The public list still comes from the Tech Stack API. Descriptions
+for the 24 current tools live in `src/content/tech-descriptions.ts`. A new
+tool uses its saved category as a fallback until a description is added.
+The browser suite checks keyboard opening, focus, Escape dismissal, and
+switching between tools. This release needs no D1 migration.
